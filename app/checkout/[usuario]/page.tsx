@@ -46,7 +46,9 @@ export default async function CheckoutPage({ params }: { params: { usuario: stri
       packageName={customer.package}
       initialTelas={telas}
       initialAdult={customer.package_is_adult}
-      packages={packages.map((p) => ({
+      packages={packages
+        .filter((p) => !config.disabledPackages.includes(p.id))
+        .map((p) => ({
         id: p.id,
         duration: p.duration,
         durationLabel: p.durationLabel,
@@ -54,7 +56,7 @@ export default async function CheckoutPage({ params }: { params: { usuario: stri
         telas: p.telas,
         adult: p.adult,
         priceCents: p.priceCents,
-      }))}
+        }))}
       pixEnabled={config.payments.pix}
       googleAdsId={config.googleAdsId}
       conversionLabel={config.conversionLabel}
