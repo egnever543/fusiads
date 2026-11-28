@@ -4,6 +4,7 @@ import { useFormState, useFormStatus } from "react-dom";
 import { saveConfigAction, type SaveState } from "./actions";
 import type { SiteConfig } from "@/lib/config";
 import { packages, formatPrice, type Package } from "@/lib/packages";
+import { LANDING_PLANS } from "@/lib/landing-plans";
 
 function SubmitButton() {
   const { pending } = useFormStatus();
@@ -76,6 +77,7 @@ export default function AdminForm({
 }) {
   const [state, formAction] = useFormState<SaveState, FormData>(saveConfigAction, {});
   const disabled = initial.disabledPackages;
+  const disabledLanding = initial.disabledLandingPlans;
   const group = (telas: 1 | 2, adult: boolean) =>
     packages.filter((p) => p.telas === telas && p.adult === adult);
 
@@ -249,6 +251,30 @@ export default function AdminForm({
           <p className="mt-1 text-xs text-slate-500">
             Chaves guardadas no Supabase (tabela protegida), lidas só no servidor. Deixe em branco para não alterar.
           </p>
+        </div>
+      </Card>
+
+      {/* --- Planos exibidos na landing (vitrine de preços) --- */}
+      <Card
+        title="Planos exibidos no site (landing)"
+        hint="Desmarque os cards de preço que NÃO quer mostrar na página inicial. Os desmarcados somem da seção 'Escolha Seu Plano'."
+      >
+        <div className="rounded-xl border border-slate-200 p-4">
+          <div className="grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-3">
+            {LANDING_PLANS.map((p) => (
+              <label key={p.id} className="flex items-center gap-2 text-sm text-slate-600">
+                <input
+                  type="checkbox"
+                  name={`landing_${p.id}`}
+                  defaultChecked={!disabledLanding.includes(p.id)}
+                  className="h-4 w-4"
+                />
+                <span>
+                  {p.title} — {p.price}
+                </span>
+              </label>
+            ))}
+          </div>
         </div>
       </Card>
 

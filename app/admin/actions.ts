@@ -10,6 +10,7 @@ import {
 } from "@/lib/auth";
 import { saveConfig, normalizeConfig, type SiteConfig, type PhoneEntry } from "@/lib/config";
 import { packages } from "@/lib/packages";
+import { LANDING_PLANS } from "@/lib/landing-plans";
 import { saveSecrets } from "@/lib/secrets";
 
 // --- Login ---
@@ -64,9 +65,15 @@ export async function saveConfigAction(
     .filter((p) => formData.get(`pkg_${p.id}`) !== "on")
     .map((p) => p.id);
 
+  // Planos da landing: checkbox "landing_<id>" (marcado = aparece no site).
+  const disabledLandingPlans = LANDING_PLANS.filter(
+    (p) => formData.get(`landing_${p.id}`) !== "on"
+  ).map((p) => p.id);
+
   const config: SiteConfig = normalizeConfig({
     phones,
     disabledPackages,
+    disabledLandingPlans,
     whatsappMessage: String(formData.get("whatsappMessage") ?? ""),
     googleAdsId: String(formData.get("googleAdsId") ?? "").trim(),
     conversionLabel: String(formData.get("conversionLabel") ?? "").trim(),
