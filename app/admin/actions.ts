@@ -9,6 +9,7 @@ import {
   isAuthenticated,
 } from "@/lib/auth";
 import { saveConfig, normalizeConfig, type SiteConfig, type PhoneEntry } from "@/lib/config";
+import { packages } from "@/lib/packages";
 import { saveSecrets } from "@/lib/secrets";
 
 // --- Login ---
@@ -57,8 +58,15 @@ export async function saveConfigAction(
     });
   }
 
+  // Pacotes à venda: cada pacote tem um checkbox "pkg_<id>" (marcado = à
+  // venda). Os que NÃO vieram marcados entram na lista de desativados.
+  const disabledPackages = packages
+    .filter((p) => formData.get(`pkg_${p.id}`) !== "on")
+    .map((p) => p.id);
+
   const config: SiteConfig = normalizeConfig({
     phones,
+    disabledPackages,
     whatsappMessage: String(formData.get("whatsappMessage") ?? ""),
     googleAdsId: String(formData.get("googleAdsId") ?? "").trim(),
     conversionLabel: String(formData.get("conversionLabel") ?? "").trim(),

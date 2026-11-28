@@ -3,6 +3,7 @@
 import { useFormState, useFormStatus } from "react-dom";
 import { saveConfigAction, type SaveState } from "./actions";
 import type { SiteConfig } from "@/lib/config";
+import { packages, formatPrice, type Package } from "@/lib/packages";
 
 function SubmitButton() {
   const { pending } = useFormStatus();
@@ -30,6 +31,42 @@ function Card({ title, hint, children }: { title: string; hint?: string; childre
   );
 }
 
+// Uma combinação de plano (telas + adulto) com suas durações.
+function PackageGroup({
+  title,
+  items,
+  disabled,
+}: {
+  title: string;
+  items: Package[];
+  disabled: string[];
+}) {
+  if (items.length === 0) return null;
+  return (
+    <div className="rounded-xl border border-slate-200 p-4">
+      <p className="text-sm font-medium text-slate-700">{title}</p>
+      <div className="mt-2 grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-2">
+        {items
+          .slice()
+          .sort((a, b) => a.months - b.months)
+          .map((p) => (
+            <label key={p.id} className="flex items-center gap-2 text-sm text-slate-600">
+              <input
+                type="checkbox"
+                name={`pkg_${p.id}`}
+                defaultChecked={!disabled.includes(p.id)}
+                className="h-4 w-4"
+              />
+              <span>
+                {p.durationLabel} — R$ {formatPrice(p.priceCents)}
+              </span>
+            </label>
+          ))}
+      </div>
+    </div>
+  );
+}
+
 export default function AdminForm({
   initial,
   secrets,
@@ -38,6 +75,9 @@ export default function AdminForm({
   secrets: { fastdepix: boolean; paggone: boolean; ativopay: boolean };
 }) {
   const [state, formAction] = useFormState<SaveState, FormData>(saveConfigAction, {});
+  const disabled = initial.disabledPackages;
+  const group = (telas: 1 | 2, adult: boolean) =>
+    packages.filter((p) => p.telas === telas && p.adult === adult);
 
   return (
     <form action={formAction} className="space-y-6">
@@ -210,6 +250,17 @@ export default function AdminForm({
             Chaves guardadas no Supabase (tabela protegida), lidas só no servidor. Deixe em branco para não alterar.
           </p>
         </div>
+      </Card>
+
+      {/* --- Pacotes à venda --- */}
+      <Card
+        title="Pacotes à venda"
+        hint="Desmarque os pacotes que você NÃO quer vender. Os desmarcados somem do checkout. Não precisa rodar SQL."
+      >
+        <PackageGroup title="1 tela · sem +18" items={group(1, false)} disabled={disabled} />
+        <PackageGroup title="2 telas · sem +18" items={group(2, false)} disabled={disabled} />
+        <PackageGroup title="1 tela · com +18" items={group(1, true)} disabled={disabled} />
+        <PackageGroup title="2 telas · com +18" items={group(2, true)} disabled={disabled} />
       </Card>
 
       <div className="flex items-center gap-4">

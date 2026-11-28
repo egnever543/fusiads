@@ -29,6 +29,9 @@ export type SiteConfig = {
   offlineConversionName: string;
   // Formas de pagamento do checkout (extensível — novos métodos entram aqui).
   payments: PaymentMethods;
+  // IDs (packageId do Sigma) dos pacotes que NÃO estão à venda neste cliente.
+  // Fica aqui no JSONB — não precisa de SQL para ligar/desligar pacotes.
+  disabledPackages: string[];
 };
 
 export type PixProvider = "fastdepix" | "paggone" | "ativopay";
@@ -52,6 +55,7 @@ export const DEFAULT_CONFIG: SiteConfig = {
   conversionLabel: "",
   offlineConversionName: "",
   payments: { pix: false, pixProvider: "fastdepix" },
+  disabledPackages: [],
 };
 
 // Extrai o ID do Google Ads (AW-XXXX). Aceita o ID puro OU o snippet inteiro
@@ -98,12 +102,24 @@ export function normalizeConfig(raw: Partial<SiteConfig> | null | undefined): Si
     pixProvider,
   };
 
+  // Pacotes desativados: lista de IDs (strings), sem duplicatas.
+  const disabledPackages = Array.isArray(merged.disabledPackages)
+    ? Array.from(
+        new Set(
+          merged.disabledPackages
+            .map((id) => String(id ?? "").trim())
+            .filter((id) => id.length > 0)
+        )
+      )
+    : [];
+
   return {
     ...merged,
     googleAdsId: sanitizeAdsId(merged.googleAdsId),
     conversionLabel: sanitizeConversionLabel(merged.conversionLabel),
     offlineConversionName: String(merged.offlineConversionName ?? "").trim(),
     payments,
+    disabledPackages,
     phones: normalizedPhones,
   };
 }

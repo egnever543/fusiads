@@ -42,6 +42,9 @@ export async function POST(request: Request) {
 
   const pkg = getPackage(packageId);
   if (!pkg) return NextResponse.json({ error: "Pacote inválido." }, { status: 400 });
+  if (config.disabledPackages.includes(pkg.id)) {
+    return NextResponse.json({ error: "Pacote indisponível." }, { status: 400 });
+  }
 
   const customer = await findCustomerByUsername(username);
   if (!customer) {
