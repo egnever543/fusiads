@@ -1,4 +1,5 @@
 import { getConfig } from "@/lib/config";
+import { LANDING_PLANS } from "@/lib/landing-plans";
 import FlowTrigger from "./_components/FlowTrigger";
 import ChatFlow from "./_components/ChatFlow";
 import "./_components/landing.css";
@@ -112,12 +113,10 @@ export default async function HomePage() {
           <p className="section-subtitle">Teste grátis antes de pagar!</p>
 
           <div className="pricing-grid">
-            {[
-              { title: "Plano Mensal", price: "R$25,00" },
-              { title: "Plano Semestral", price: "R$100,00" },
-              { title: "Plano Anual", price: "R$150,00" },
-            ].map((plan) => (
-              <div className="pricing-card" key={plan.title}>
+            {LANDING_PLANS.filter(
+              (plan) => !config.disabledLandingPlans.includes(plan.id)
+            ).map((plan) => (
+              <div className="pricing-card" key={plan.id}>
                 <div className="pricing-header">
                   <h3 className="pricing-title">{plan.title}</h3>
                   <div className="pricing-price">{plan.price}</div>

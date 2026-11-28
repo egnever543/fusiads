@@ -32,6 +32,8 @@ export type SiteConfig = {
   // IDs (packageId do Sigma) dos pacotes que NÃO estão à venda neste cliente.
   // Fica aqui no JSONB — não precisa de SQL para ligar/desligar pacotes.
   disabledPackages: string[];
+  // IDs dos planos da LANDING (vitrine de preços) que não devem aparecer.
+  disabledLandingPlans: string[];
 };
 
 export type PixProvider = "fastdepix" | "paggone" | "ativopay";
@@ -56,6 +58,7 @@ export const DEFAULT_CONFIG: SiteConfig = {
   offlineConversionName: "",
   payments: { pix: false, pixProvider: "fastdepix" },
   disabledPackages: [],
+  disabledLandingPlans: [],
 };
 
 // Extrai o ID do Google Ads (AW-XXXX). Aceita o ID puro OU o snippet inteiro
@@ -102,16 +105,18 @@ export function normalizeConfig(raw: Partial<SiteConfig> | null | undefined): Si
     pixProvider,
   };
 
-  // Pacotes desativados: lista de IDs (strings), sem duplicatas.
-  const disabledPackages = Array.isArray(merged.disabledPackages)
-    ? Array.from(
-        new Set(
-          merged.disabledPackages
-            .map((id) => String(id ?? "").trim())
-            .filter((id) => id.length > 0)
+  // Listas de IDs (strings) sem duplicatas nem vazios.
+  const toIdList = (v: unknown): string[] =>
+    Array.isArray(v)
+      ? Array.from(
+          new Set(
+            v.map((id) => String(id ?? "").trim()).filter((id) => id.length > 0)
+          )
         )
-      )
-    : [];
+      : [];
+
+  const disabledPackages = toIdList(merged.disabledPackages);
+  const disabledLandingPlans = toIdList(merged.disabledLandingPlans);
 
   return {
     ...merged,
@@ -120,6 +125,7 @@ export function normalizeConfig(raw: Partial<SiteConfig> | null | undefined): Si
     offlineConversionName: String(merged.offlineConversionName ?? "").trim(),
     payments,
     disabledPackages,
+    disabledLandingPlans,
     phones: normalizedPhones,
   };
 }
