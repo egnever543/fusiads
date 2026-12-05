@@ -1,5 +1,5 @@
 import { getConfig } from "@/lib/config";
-import { LANDING_PLANS } from "@/lib/landing-plans";
+import { LANDING_PLANS, effectiveLandingPrice } from "@/lib/landing-plans";
 import FlowTrigger from "./_components/FlowTrigger";
 import ChatFlow from "./_components/ChatFlow";
 import "./_components/landing.css";
@@ -119,7 +119,9 @@ export default async function HomePage() {
               <div className="pricing-card" key={plan.id}>
                 <div className="pricing-header">
                   <h3 className="pricing-title">{plan.title}</h3>
-                  <div className="pricing-price">{plan.price}</div>
+                  <div className="pricing-price">
+                    {effectiveLandingPrice(plan, config.landingPrices)}
+                  </div>
                 </div>
                 <ul className="pricing-features">
                   <li>Teste Grátis Antes de Pagar</li>

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getConfig, getLead } from "@/lib/config";
-import { getPackage, priceReais, packageCredits } from "@/lib/packages";
+import { getPackage, priceReais, packageCredits, effectivePriceCents } from "@/lib/packages";
 import { findCustomerByUsername, sigmaConfigured, getUserCredits } from "@/lib/sigma";
 import { createTransaction, getTransaction, pixConfigured } from "@/lib/pix";
 import { getRenewal, saveRenewalInit } from "@/lib/renewals";
@@ -66,6 +66,10 @@ export async function POST(request: Request) {
     }
   }
 
+  // Valor REAL cobrado: preço efetivo (override do cliente ou padrão). Vem
+  // sempre do servidor, nunca do navegador.
+  const amount = priceReais(effectivePriceCents(pkg, config.packagePrices));
+
   const host = request.headers.get("host");
   const proto = request.headers.get("x-forwarded-proto") ?? "https";
   const notificationUrl = host ? `${proto}://${host}/api/webhook` : undefined;
@@ -73,7 +77,7 @@ export async function POST(request: Request) {
   let tx;
   try {
     tx = await createTransaction(provider, {
-      amount: priceReais(pkg.priceCents),
+      amount,
       notificationUrl,
       referenceId: customer.username,
     });
@@ -87,7 +91,7 @@ export async function POST(request: Request) {
     customerId: customer.id,
     packageId: pkg.id,
     packageLabel: `${pkg.durationLabel} · ${pkg.telas} tela(s)${pkg.adult ? " · +18" : ""}`,
-    amount: priceReais(pkg.priceCents),
+    amount,
     gclid,
     gbraid,
     wbraid,
