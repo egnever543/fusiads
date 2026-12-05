@@ -1,7 +1,7 @@
 // Versão do sistema exibida no painel admin. BUMP a cada deploy relevante —
 // assim dá pra ver, abrindo o /admin de cada cliente, se a conta subiu o
 // deploy mais recente ou ficou para trás.
-export const APP_VERSION = "1.2.0";
+export const APP_VERSION = "1.3.0";
 
 // Commit do build (preenchido automaticamente pela Vercel). É o "carimbo" real
 // do deploy: duas contas com commits diferentes estão em versões diferentes.

@@ -1,6 +1,6 @@
 import { getConfig } from "@/lib/config";
 import { findCustomerByUsername, sigmaConfigured } from "@/lib/sigma";
-import { packages } from "@/lib/packages";
+import { packages, effectivePriceCents } from "@/lib/packages";
 import CheckoutClient from "./CheckoutClient";
 
 export const dynamic = "force-dynamic";
@@ -55,7 +55,7 @@ export default async function CheckoutPage({ params }: { params: { usuario: stri
         months: p.months,
         telas: p.telas,
         adult: p.adult,
-        priceCents: p.priceCents,
+        priceCents: effectivePriceCents(p, config.packagePrices),
         }))}
       pixEnabled={config.payments.pix}
       googleAdsId={config.googleAdsId}

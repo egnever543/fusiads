@@ -3,8 +3,8 @@
 import { useFormState, useFormStatus } from "react-dom";
 import { saveConfigAction, type SaveState } from "./actions";
 import type { SiteConfig } from "@/lib/config";
-import { packages, formatPrice, type Package } from "@/lib/packages";
-import { LANDING_PLANS } from "@/lib/landing-plans";
+import { packages, formatPrice, effectivePriceCents, type Package } from "@/lib/packages";
+import { LANDING_PLANS, effectiveLandingPrice } from "@/lib/landing-plans";
 
 function SubmitButton() {
   const { pending } = useFormStatus();
@@ -32,36 +32,48 @@ function Card({ title, hint, children }: { title: string; hint?: string; childre
   );
 }
 
-// Uma combinação de plano (telas + adulto) com suas durações.
+// Uma combinação de plano (telas + adulto) com suas durações. Cada linha tem
+// o checkbox "à venda" e o preço editável (R$) daquele pacote.
 function PackageGroup({
   title,
   items,
   disabled,
+  prices,
 }: {
   title: string;
   items: Package[];
   disabled: string[];
+  prices: Record<string, number>;
 }) {
   if (items.length === 0) return null;
   return (
     <div className="rounded-xl border border-slate-200 p-4">
       <p className="text-sm font-medium text-slate-700">{title}</p>
-      <div className="mt-2 grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-2">
+      <div className="mt-2 grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2">
         {items
           .slice()
           .sort((a, b) => a.months - b.months)
           .map((p) => (
-            <label key={p.id} className="flex items-center gap-2 text-sm text-slate-600">
-              <input
-                type="checkbox"
-                name={`pkg_${p.id}`}
-                defaultChecked={!disabled.includes(p.id)}
-                className="h-4 w-4"
-              />
-              <span>
-                {p.durationLabel} — R$ {formatPrice(p.priceCents)}
-              </span>
-            </label>
+            <div key={p.id} className="flex items-center gap-2">
+              <label className="flex flex-1 items-center gap-2 text-sm text-slate-600">
+                <input
+                  type="checkbox"
+                  name={`pkg_${p.id}`}
+                  defaultChecked={!disabled.includes(p.id)}
+                  className="h-4 w-4"
+                />
+                <span>{p.durationLabel}</span>
+              </label>
+              <div className="flex items-center gap-1">
+                <span className="text-xs text-slate-400">R$</span>
+                <input
+                  name={`pkg_price_${p.id}`}
+                  defaultValue={formatPrice(effectivePriceCents(p, prices))}
+                  inputMode="decimal"
+                  className="w-24 rounded-lg border border-slate-300 px-2 py-1 text-right text-sm text-slate-900 outline-none focus:border-slate-500"
+                />
+              </div>
+            </div>
           ))}
       </div>
     </div>
@@ -78,6 +90,7 @@ export default function AdminForm({
   const [state, formAction] = useFormState<SaveState, FormData>(saveConfigAction, {});
   const disabled = initial.disabledPackages;
   const disabledLanding = initial.disabledLandingPlans;
+  const prices = initial.packagePrices;
   const group = (telas: 1 | 2, adult: boolean) =>
     packages.filter((p) => p.telas === telas && p.adult === adult);
 
@@ -257,36 +270,44 @@ export default function AdminForm({
       {/* --- Planos exibidos na landing (vitrine de preços) --- */}
       <Card
         title="Planos exibidos no site (landing)"
-        hint="Desmarque os cards de preço que NÃO quer mostrar na página inicial. Os desmarcados somem da seção 'Escolha Seu Plano'."
+        hint="Marque os cards de preço que quer mostrar na página inicial e ajuste o preço de cada um. Os desmarcados somem da seção 'Escolha Seu Plano'."
       >
-        <div className="rounded-xl border border-slate-200 p-4">
-          <div className="grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-3">
-            {LANDING_PLANS.map((p) => (
-              <label key={p.id} className="flex items-center gap-2 text-sm text-slate-600">
+        <div className="rounded-xl border border-slate-200 p-4 space-y-3">
+          {LANDING_PLANS.map((p) => (
+            <div key={p.id} className="flex items-center gap-2">
+              <label className="flex flex-1 items-center gap-2 text-sm text-slate-600">
                 <input
                   type="checkbox"
                   name={`landing_${p.id}`}
                   defaultChecked={!disabledLanding.includes(p.id)}
                   className="h-4 w-4"
                 />
-                <span>
-                  {p.title} — {p.price}
-                </span>
+                <span>{p.title}</span>
               </label>
-            ))}
-          </div>
+              <input
+                name={`landing_price_${p.id}`}
+                defaultValue={effectiveLandingPrice(p, initial.landingPrices)}
+                placeholder={p.price}
+                className="w-32 rounded-lg border border-slate-300 px-2 py-1 text-right text-sm text-slate-900 outline-none focus:border-slate-500"
+              />
+            </div>
+          ))}
+          <p className="text-xs text-slate-500">
+            O preço do card é texto livre (ex.: <strong>R$25,00</strong>). Isso é só
+            vitrine — não cobra nada, os botões levam ao WhatsApp.
+          </p>
         </div>
       </Card>
 
       {/* --- Pacotes à venda --- */}
       <Card
         title="Pacotes à venda"
-        hint="Desmarque os pacotes que você NÃO quer vender. Os desmarcados somem do checkout. Não precisa rodar SQL."
+        hint="Marque os pacotes que quer vender e defina o preço (R$) de cada um — esse é o valor REAL cobrado no PIX. Os desmarcados somem do checkout. Não precisa rodar SQL."
       >
-        <PackageGroup title="1 tela · sem +18" items={group(1, false)} disabled={disabled} />
-        <PackageGroup title="2 telas · sem +18" items={group(2, false)} disabled={disabled} />
-        <PackageGroup title="1 tela · com +18" items={group(1, true)} disabled={disabled} />
-        <PackageGroup title="2 telas · com +18" items={group(2, true)} disabled={disabled} />
+        <PackageGroup title="1 tela · sem +18" items={group(1, false)} disabled={disabled} prices={prices} />
+        <PackageGroup title="2 telas · sem +18" items={group(2, false)} disabled={disabled} prices={prices} />
+        <PackageGroup title="1 tela · com +18" items={group(1, true)} disabled={disabled} prices={prices} />
+        <PackageGroup title="2 telas · com +18" items={group(2, true)} disabled={disabled} prices={prices} />
       </Card>
 
       <div className="flex items-center gap-4">

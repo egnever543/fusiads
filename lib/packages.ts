@@ -77,6 +77,16 @@ export function listPackages(telas: 1 | 2, adult: boolean): Package[] {
     .sort((a, b) => a.months - b.months);
 }
 
+// Preço de venda efetivo (em centavos): usa o override do cliente (config)
+// quando houver um valor > 0; senão, o preço padrão do catálogo.
+export function effectivePriceCents(
+  pkg: Package,
+  overrides?: Record<string, number> | null
+): number {
+  const o = overrides?.[pkg.id];
+  return typeof o === "number" && Number.isFinite(o) && o > 0 ? o : pkg.priceCents;
+}
+
 export function priceReais(cents: number): number {
   return cents / 100;
 }

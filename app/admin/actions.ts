@@ -8,7 +8,13 @@ import {
   sessionCookieValue,
   isAuthenticated,
 } from "@/lib/auth";
-import { saveConfig, normalizeConfig, type SiteConfig, type PhoneEntry } from "@/lib/config";
+import {
+  saveConfig,
+  normalizeConfig,
+  parseReaisToCents,
+  type SiteConfig,
+  type PhoneEntry,
+} from "@/lib/config";
 import { packages } from "@/lib/packages";
 import { LANDING_PLANS } from "@/lib/landing-plans";
 import { saveSecrets } from "@/lib/secrets";
@@ -70,10 +76,26 @@ export async function saveConfigAction(
     (p) => formData.get(`landing_${p.id}`) !== "on"
   ).map((p) => p.id);
 
+  // Preços dos pacotes do checkout (R$ → centavos). Só grava os válidos.
+  const packagePrices: Record<string, number> = {};
+  for (const p of packages) {
+    const cents = parseReaisToCents(formData.get(`pkg_price_${p.id}`));
+    if (cents !== null) packagePrices[p.id] = cents;
+  }
+
+  // Preços (texto livre) dos cards da landing. Só grava os preenchidos.
+  const landingPrices: Record<string, string> = {};
+  for (const p of LANDING_PLANS) {
+    const v = String(formData.get(`landing_price_${p.id}`) ?? "").trim();
+    if (v) landingPrices[p.id] = v;
+  }
+
   const config: SiteConfig = normalizeConfig({
     phones,
     disabledPackages,
     disabledLandingPlans,
+    landingPrices,
+    packagePrices,
     whatsappMessage: String(formData.get("whatsappMessage") ?? ""),
     googleAdsId: String(formData.get("googleAdsId") ?? "").trim(),
     conversionLabel: String(formData.get("conversionLabel") ?? "").trim(),

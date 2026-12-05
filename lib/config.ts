@@ -34,6 +34,12 @@ export type SiteConfig = {
   disabledPackages: string[];
   // IDs dos planos da LANDING (vitrine de preços) que não devem aparecer.
   disabledLandingPlans: string[];
+  // Preço (texto livre, ex.: "R$25,00") de cada card da landing, por id.
+  // Só os que o cliente editou; os ausentes usam o padrão de LANDING_PLANS.
+  landingPrices: Record<string, string>;
+  // Preço de VENDA (em centavos) de cada pacote do checkout, por packageId.
+  // Só os editados; os ausentes usam o preço padrão de packages.ts.
+  packagePrices: Record<string, number>;
 };
 
 export type PixProvider = "fastdepix" | "paggone" | "ativopay";
@@ -59,7 +65,24 @@ export const DEFAULT_CONFIG: SiteConfig = {
   payments: { pix: false, pixProvider: "fastdepix" },
   disabledPackages: [],
   disabledLandingPlans: [],
+  landingPrices: {},
+  packagePrices: {},
 };
+
+// Converte um preço digitado em reais ("25", "25,90", "R$ 1.299,90") para
+// centavos inteiros. Retorna null se vazio/inválido.
+export function parseReaisToCents(value: unknown): number | null {
+  let t = String(value ?? "")
+    .trim()
+    .replace(/r\$/gi, "")
+    .replace(/\s/g, "");
+  if (!t) return null;
+  // Se tem vírgula, ela é o decimal e os pontos são milhar.
+  if (t.includes(",")) t = t.replace(/\./g, "").replace(",", ".");
+  const n = Number(t);
+  if (!Number.isFinite(n) || n <= 0) return null;
+  return Math.round(n * 100);
+}
 
 // Extrai o ID do Google Ads (AW-XXXX). Aceita o ID puro OU o snippet inteiro
 // colado (ex: <script ... id=AW-123></script>), pegando o primeiro AW-XXXX.
@@ -118,6 +141,26 @@ export function normalizeConfig(raw: Partial<SiteConfig> | null | undefined): Si
   const disabledPackages = toIdList(merged.disabledPackages);
   const disabledLandingPlans = toIdList(merged.disabledLandingPlans);
 
+  // Mapa id → texto (preços da landing). Mantém só chaves e valores não vazios.
+  const landingPrices: Record<string, string> = {};
+  if (merged.landingPrices && typeof merged.landingPrices === "object") {
+    for (const [k, v] of Object.entries(merged.landingPrices)) {
+      const key = String(k).trim();
+      const val = String(v ?? "").trim();
+      if (key && val) landingPrices[key] = val.slice(0, 40);
+    }
+  }
+
+  // Mapa packageId → centavos (> 0). Ignora valores inválidos.
+  const packagePrices: Record<string, number> = {};
+  if (merged.packagePrices && typeof merged.packagePrices === "object") {
+    for (const [k, v] of Object.entries(merged.packagePrices)) {
+      const key = String(k).trim();
+      const n = Number(v);
+      if (key && Number.isFinite(n) && n > 0) packagePrices[key] = Math.round(n);
+    }
+  }
+
   return {
     ...merged,
     googleAdsId: sanitizeAdsId(merged.googleAdsId),
@@ -126,6 +169,8 @@ export function normalizeConfig(raw: Partial<SiteConfig> | null | undefined): Si
     payments,
     disabledPackages,
     disabledLandingPlans,
+    landingPrices,
+    packagePrices,
     phones: normalizedPhones,
   };
 }
