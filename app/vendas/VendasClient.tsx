@@ -201,7 +201,7 @@ export default function VendasClient({
       {/* Exportar CSV */}
       <Card
         title="Exportar conversões (Google Ads)"
-        hint="CSV de conversões offline das renovações pagas (checkout PIX), pronto para importar no Google Ads. O mesmo arquivo é servido em /conversoes.csv para a importação agendada por HTTPS (últimas 24h)."
+        hint="CSV de conversões offline (renovações pagas no checkout PIX + vendas marcadas manualmente aqui, com clique rastreado), pronto para importar no Google Ads. O mesmo arquivo é servido em /conversoes.csv para a importação agendada por HTTPS (últimas 24h)."
       >
         <div className="grid grid-cols-2 gap-3">
           <div>

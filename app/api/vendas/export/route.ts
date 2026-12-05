@@ -1,5 +1,5 @@
 import { isAuthenticated } from "@/lib/auth";
-import { getConfig } from "@/lib/config";
+import { getConfig, listSoldLeads } from "@/lib/config";
 import { listPaidRenewals } from "@/lib/renewals";
 
 export const runtime = "nodejs";
@@ -7,10 +7,12 @@ export const dynamic = "force-dynamic";
 
 // ==========================================================================
 // Feed de conversões offline do Google Ads (importação agendada por HTTPS).
-// A cada chamada devolve as RENOVAÇÕES PAGAS (checkout PIX confirmado) da
-// janela pedida — por padrão as últimas 24h. O Google Ads baixa este .csv
-// periodicamente usando HTTP Basic Auth e credita a conversão pelo clique
-// (gclid/gbraid/wbraid) capturado na URL do checkout.
+// A cada chamada devolve, na janela pedida (padrão: últimas 24h), DUAS fontes
+// unidas num CSV só:
+//   1) renovações PAGAS pelo checkout PIX (tabela renewals);
+//   2) vendas marcadas manualmente no painel /vendas (tabela leads, sold=true).
+// O Google Ads baixa este .csv periodicamente (HTTP Basic Auth) e credita a
+// conversão pelo clique (gclid/gbraid/wbraid). A deduplicação é por Order ID.
 // ==========================================================================
 
 // Formata um instante (UTC) no fuso do Brasil, com o offset no próprio texto
@@ -90,7 +92,46 @@ export async function GET(request: Request) {
   const config = await getConfig();
   const conversionName = config.offlineConversionName || "Conversão Offline";
 
-  const rows = await listPaidRenewals({ from, to, onlyWithClickId: true });
+  // Busca as duas fontes em paralelo, na mesma janela.
+  const [paid, soldLeads] = await Promise.all([
+    listPaidRenewals({ from, to, onlyWithClickId: true }),
+    listSoldLeads({ from, to, onlyWithGclid: false }),
+  ]);
+
+  // Normaliza tudo numa lista só.
+  type Entry = {
+    gclid: string;
+    gbraid: string;
+    wbraid: string;
+    time: string | null;
+    value: string;
+    orderId: string;
+  };
+  const entries: Entry[] = [];
+
+  for (const r of paid) {
+    entries.push({
+      gclid: r.gclid ?? "",
+      gbraid: r.gbraid ?? "",
+      wbraid: r.wbraid ?? "",
+      time: r.renewed_at,
+      value: Number.isFinite(Number(r.amount)) ? Number(r.amount).toFixed(2) : "",
+      orderId: String(r.transaction_id),
+    });
+  }
+
+  for (const l of soldLeads) {
+    // Só conta a venda manual se o lead tiver algum identificador de clique.
+    if (!(l.gclid || l.gbraid || l.wbraid)) continue;
+    entries.push({
+      gclid: l.gclid ?? "",
+      gbraid: l.gbraid ?? "",
+      wbraid: l.wbraid ?? "",
+      time: l.sold_at,
+      value: Number.isFinite(Number(l.sale_value)) ? Number(l.sale_value).toFixed(2) : "",
+      orderId: String(l.id),
+    });
+  }
 
   // Cabeçalho como PRIMEIRA linha. As colunas seguem o guia; o Google deixa
   // mapear na importação, então os nomes não precisam bater exatamente.
@@ -108,19 +149,25 @@ export async function GET(request: Request) {
   ];
   const lines: string[] = [header.join(",")];
 
-  for (const r of rows) {
+  // Deduplica por Order ID (o Google também deduplica por ele). As duas fontes
+  // usam IDs de espaços diferentes (transaction_id vs código PT-XXXX do lead),
+  // então não colidem — mas o Set garante que nada entre duas vezes.
+  const seen = new Set<string>();
+  for (const e of entries) {
+    if (e.orderId && seen.has(e.orderId)) continue;
+    if (e.orderId) seen.add(e.orderId);
     lines.push(
       [
-        csvEscape(r.gclid ?? ""),
-        csvEscape(r.gbraid ?? ""),
-        csvEscape(r.wbraid ?? ""),
+        csvEscape(e.gclid),
+        csvEscape(e.gbraid),
+        csvEscape(e.wbraid),
         csvEscape(conversionName),
-        csvEscape(fmtTimeBR(r.renewed_at)),
-        csvEscape(Number.isFinite(Number(r.amount)) ? Number(r.amount).toFixed(2) : ""),
+        csvEscape(fmtTimeBR(e.time)),
+        csvEscape(e.value),
         csvEscape("BRL"),
         "", // Email (hash SHA-256) — não coletado neste funil.
         "", // Phone Number (hash SHA-256) — não coletado neste funil.
-        csvEscape(String(r.transaction_id)), // Order ID (deduplicação do Google).
+        csvEscape(e.orderId), // Order ID (deduplicação do Google).
       ].join(",")
     );
   }
@@ -128,7 +175,7 @@ export async function GET(request: Request) {
   // Sem vendas na janela: inclui UMA linha de exemplo para o Google Ads
   // conseguir detectar o esquema ao conectar. O gclid falso não casa com
   // nenhum clique, então não credita conversão. Some quando houver vendas.
-  if (rows.length === 0) {
+  if (lines.length === 1) {
     lines.push(
       [
         csvEscape("EXEMPLO_SEM_VENDAS"),
